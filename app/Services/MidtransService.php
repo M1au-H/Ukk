@@ -37,6 +37,10 @@ class MidtransService
             'customer_details' => [
                 'first_name' => $order->customer_name,
             ],
+            'expiry' => [
+                'unit' => 'minutes',
+                'duration' => (int) config('midtrans.expiry_minutes', 30),
+            ],
             'item_details' => $order->items->map(fn ($item) => [
                 'id' => (string) $item->menu_id,
                 'price' => (int) round($item->subtotal / $item->qty),
@@ -46,6 +50,20 @@ class MidtransService
         ];
 
         return Snap::getSnapToken($params);
+    }
+
+    /**
+     * Batalkan transaksi di sisi Midtrans (dipakai saat Admin membatalkan order yang belum dibayar).
+     * Sifatnya "sebisanya": kalau pelanggan belum memilih metode bayar, transaksinya belum ada di
+     * Midtrans dan permintaan ini gagal; itu diabaikan karena order sudah ditandai dibatalkan di sini.
+     */
+    public function cancelTransaction(string $orderId): void
+    {
+        try {
+            Transaction::cancel($orderId);
+        } catch (\Throwable $e) {
+            // transaksi belum ada / sudah selesai / Midtrans sedang bermasalah
+        }
     }
 
     /**

@@ -11,6 +11,17 @@ use Illuminate\Http\Request;
 class OrderController extends Controller
 {
     /**
+     * Perpindahan status yang diizinkan. Maju satu langkah, atau mundur satu langkah untuk
+     * mengoreksi salah ketuk. Melompat (misal langsung ke "selesai") ditolak.
+     */
+    private const ALUR = [
+        'diterima_dapur' => ['diproses'],
+        'diproses' => ['siap_disajikan', 'diterima_dapur'],
+        'siap_disajikan' => ['selesai', 'diproses'],
+        'selesai' => ['siap_disajikan'],
+    ];
+
+    /**
      * List order aktif (payment sukses, belum selesai, tidak dibatalkan), dikelompokkan per meja.
      * Response: { "14": [order, order, ...], "5": [order, ...] }
      */
@@ -34,6 +45,8 @@ class OrderController extends Controller
      */
     public function history(Request $request)
     {
+        $request->validate(['date' => ['nullable', 'regex:/^(all|\\d{4}-\\d{2}-\\d{2})$/']]);
+
         $query = Order::where('payment_status', 'success')
             ->where('kitchen_status', 'selesai')
             ->whereNull('cancelled_at')
@@ -71,6 +84,17 @@ class OrderController extends Controller
         $data = $request->validate([
             'kitchen_status' => ['required', 'in:diterima_dapur,diproses,siap_disajikan,selesai'],
         ]);
+
+        // Ketuk ganda pada status yang sama: tidak error, tidak menambah log atau event.
+        if ($order->kitchen_status === $data['kitchen_status']) {
+            return response()->json($order);
+        }
+
+        abort_unless(
+            in_array($data['kitchen_status'], self::ALUR[$order->kitchen_status] ?? []),
+            422,
+            "Status tidak bisa diubah dari {$order->kitchen_status} ke {$data['kitchen_status']}."
+        );
 
         $order->update(['kitchen_status' => $data['kitchen_status']]);
 

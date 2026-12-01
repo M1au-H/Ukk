@@ -6,6 +6,7 @@ use App\Events\OrderCancelled;
 use App\Events\OrderStatusUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Services\MidtransService;
 use Illuminate\Http\Request;
 
 class OrderController extends Controller
@@ -83,6 +84,11 @@ class OrderController extends Controller
             'status' => 'dibatalkan',
             'changed_at' => now(),
         ]);
+
+        // Order belum dibayar: coba batalkan juga transaksinya di Midtrans supaya tidak bisa dibayar lagi.
+        if ($order->payment_status === 'menunggu_pembayaran') {
+            app(MidtransService::class)->cancelTransaction($order->midtrans_order_id ?: $order->id);
+        }
 
         // Customer: kartu pesanannya berubah jadi "dibatalkan".
         event(new OrderStatusUpdated($order));

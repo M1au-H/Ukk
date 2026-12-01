@@ -18,21 +18,21 @@ use Illuminate\Support\Facades\Route;
 
 // ==== CUSTOMER (PUBLIK, TANPA LOGIN) ====
 
-Route::get('/menu/resolve/{table_token}', [CustomerMenuController::class, 'resolveTable']);
+Route::get('/menu/resolve/{table_token}', [CustomerMenuController::class, 'resolveTable'])->middleware('throttle:60,1');
 Route::get('/categories', [CustomerMenuController::class, 'categories']);
 Route::get('/menus', [CustomerMenuController::class, 'menus']);
 Route::get('/menus/{menu}', [CustomerMenuController::class, 'showMenu']);
 
-Route::post('/orders', [OrderController::class, 'store'])->middleware('throttle:5,1');
+Route::post('/orders', [OrderController::class, 'store'])->middleware('throttle:orders');
 Route::get('/orders', [OrderController::class, 'index']);
 Route::get('/orders/{order}', [OrderController::class, 'show']);
-Route::post('/orders/{order}/sync-payment', [PaymentController::class, 'sync'])->middleware('throttle:60,1');
+Route::post('/orders/{order}/sync-payment', [PaymentController::class, 'sync'])->middleware('throttle:sync');
 
 Route::post('/payments/midtrans/callback', [PaymentController::class, 'callback']);
 
 // ==== AUTH (Admin & Kitchen) ====
 
-Route::post('/auth/login', [AuthController::class, 'login']);
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);

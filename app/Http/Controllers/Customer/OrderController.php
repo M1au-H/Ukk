@@ -11,6 +11,9 @@ use Illuminate\Http\Request;
 
 class OrderController extends Controller
 {
+    /** Kolom internal yang tidak perlu (dan tidak boleh) terlihat oleh pelanggan. */
+    private const DISEMBUNYIKAN = ['cancelled_by', 'midtrans_order_id'];
+
     public function __construct(
         protected OrderPricingService $pricingService,
         protected MidtransService $midtransService,
@@ -20,12 +23,12 @@ class OrderController extends Controller
     {
         $data = $request->validate([
             'table_token' => ['required', 'string'],
-            'session_token' => ['required', 'string', 'max:64'],
-            'customer_name' => ['required', 'string', 'max:255'],
-            'items' => ['required', 'array', 'min:1'],
+            'session_token' => ['required', 'string', 'min:20', 'max:64'],
+            'customer_name' => ['required', 'string', 'max:100'],
+            'items' => ['required', 'array', 'min:1', 'max:30'],
             'items.*.menu_id' => ['required', 'integer'],
-            'items.*.qty' => ['required', 'integer', 'min:1'],
-            'items.*.option_value_ids' => ['nullable', 'array'],
+            'items.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
+            'items.*.option_value_ids' => ['nullable', 'array', 'max:30'],
             'items.*.option_value_ids.*' => ['integer'],
             'items.*.note' => ['nullable', 'string', 'max:500'],
         ]);
@@ -41,7 +44,16 @@ class OrderController extends Controller
             $data['items'],
         );
 
-        $snapToken = $this->midtransService->createSnapToken($order);
+        // Kalau Midtrans gagal dihubungi, hapus order yang baru dibuat supaya tidak ada order tanpa
+        // token pembayaran yang menggantung, lalu beri tahu pelanggan agar mencoba lagi.
+        try {
+            $snapToken = $this->midtransService->createSnapToken($order);
+        } catch (\Throwable $e) {
+            report($e);
+            $order->delete();
+            abort(502, 'Layanan pembayaran sedang bermasalah. Silakan coba lagi sebentar lagi.');
+        }
+
         $order->update(['snap_token' => $snapToken]);
 
         return response()->json([
@@ -58,7 +70,8 @@ class OrderController extends Controller
         return Order::where('session_token', $request->session_token)
             ->with('items.options')
             ->latest()
-            ->get();
+            ->get()
+            ->each(fn ($order) => $order->makeHidden(self::DISEMBUNYIKAN));
     }
 
     public function show(Request $request, Order $order)
@@ -67,6 +80,6 @@ class OrderController extends Controller
 
         abort_unless($order->session_token === $request->session_token, 403);
 
-        return $order->load('items.options');
+        return $order->load('items.options')->makeHidden(self::DISEMBUNYIKAN);
     }
 }

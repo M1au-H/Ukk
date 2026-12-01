@@ -11,12 +11,18 @@ class EnsureUserHasRole
     /**
      * Dipakai di route lewat middleware('role:admin') atau middleware('role:kitchen').
      */
-    public function handle(Request $request, Closure $next, string $role): Response
+    public function handle(Request $request, Closure $next, ...$roles): Response
     {
-        if (! $request->user() || $request->user()->role !== $role) {
-            return response()->json(['message' => 'Forbidden. Akun kamu tidak punya akses ke endpoint ini.'], 403);
+        $user = $request->user();
+        if (! $user) {
+            return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
-        return $next($request);
+        if (in_array($user->role, $roles, true)) {
+            return $next($request);
+        }
+
+        return response()->json(['message' => 'Forbidden. Akun kamu tidak punya akses ke endpoint ini.'], 403);
     }
 }
+

@@ -58,6 +58,16 @@ class OrderPricingService
                     ]);
                 }
 
+                // Validasi: grup "pilih satu" tidak boleh punya lebih dari satu pilihan.
+                foreach ($selectedValues->groupBy('option_group_id') as $values) {
+                    $group = $values->first()->optionGroup;
+                    if ($group->selection_type === 'single' && $values->count() > 1) {
+                        throw ValidationException::withMessages([
+                            'items' => ["Menu \"{$menu->name}\": grup \"{$group->name}\" hanya boleh satu pilihan."],
+                        ]);
+                    }
+                }
+
                 // Validasi: grup opsi wajib (is_required) harus ada 1 value terpilih.
                 $requiredGroupIds = $menu->optionGroups()->where('is_required', true)->pluck('id');
                 foreach ($requiredGroupIds as $groupId) {

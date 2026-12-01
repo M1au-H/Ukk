@@ -144,4 +144,73 @@ Kalau semua lolos, lanjut ke **Milestone 4 — Kitchen API + Realtime** (endpoin
 update status masak + broadcasting event pakai Reverb, supaya order yang baru
 `success` ini benar-benar sampai real-time ke Kitchen Dashboard).
 
-ngrok http 8000
+
+---
+
+## Panduan Menjalankan Project: Mode `php artisan` + `ngrok 8000` (Mode Manual / Cadangan)
+
+Panduan ini digunakan jika Anda ingin menjalankan backend Laravel dan WebSocket Reverb secara langsung menggunakan terminal (tanpa Nginx), serta menghubungkan webhook Midtrans menggunakan ngrok di port 8000.
+
+### 1. Persiapan Awal
+1. Pastikan **MySQL** di XAMPP Control Panel sudah menyala (Port 3306).
+2. Jika sebelumnya sedang menjalankan Mode Nginx, matikan terlebih dahulu:
+   - Jalankan: `C:\xampp\htdocs\hentikan-server.bat`
+3. Pastikan konfigurasi Reverb di `restaurant-customer-app\.env` mengarah ke port 8080:
+   ```env
+   VITE_REVERB_PORT=8080
+   ```
+4. Build ulang frontend ke folder public Laravel:
+   ```cmd
+   cd C:\xampp\htdocs\restaurant-customer-app
+   npm run build:laravel
+   ```
+
+---
+
+### 2. Menjalankan Server Backend (Buka 2 Terminal / CMD)
+
+Buka folder `C:\xampp\htdocs\restaurant-api`:
+
+* **Terminal 1 — Laravel HTTP Server:**
+  ```cmd
+  php artisan serve --host=0.0.0.0 --port=8000
+  ```
+  *(Parameter `--host=0.0.0.0` wajib agar server bisa diakses dari HP / perangkat lain di jaringan Wi-Fi yang sama)*
+
+* **Terminal 2 — Reverb WebSocket Server:**
+  ```cmd
+  php artisan reverb:start --host=0.0.0.0 --port=8080
+  ```
+
+---
+
+### 3. Menghubungkan Webhook Midtrans via Ngrok (Terminal 3)
+
+Server lokal `localhost` tidak bisa diakses langsung oleh server Midtrans di internet. Agar notifikasi pembayaran otomatis masuk:
+
+1. Buka terminal baru dan jalankan:
+   ```cmd
+   ngrok http 8000
+   ```
+2. Salin URL HTTPS publik yang muncul, contoh: `https://abcd-1234.ngrok-free.app`
+3. Buka **[Midtrans Sandbox Dashboard](https://dashboard.sandbox.midtrans.com/)**:
+   * Masuk ke **Settings → Configuration**.
+   * Di bagian **Payment Notification URL**, masukkan URL webhook:
+     ```
+     https://abcd-1234.ngrok-free.app/api/payments/midtrans/callback
+     ```
+   * Simpan pengaturan.
+
+---
+
+### 4. Cara Akses Aplikasi
+
+* **Customer App (Laptop):** `http://localhost:8000/`
+* **Menu Pelanggan via QR Token:** `http://localhost:8000/menu/{table_token}`
+* **Panel Admin & Dapur:** `http://localhost:8000/panel/`
+* **Akses dari HP (Wi-Fi yang sama):**
+  Cari IPv4 laptop melalui `ipconfig` (misal `192.168.112.210`), lalu buka di HP:
+  ```
+  http://192.168.112.210:8000/menu/{table_token}
+  ```
+

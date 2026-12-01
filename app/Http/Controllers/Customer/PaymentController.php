@@ -37,6 +37,11 @@ class PaymentController extends Controller
             return response()->json(['message' => 'Order not found.'], 404);
         }
 
+        // Nominal di webhook harus sama dengan total order di database.
+        if (! $this->midtransService->amountMatches($order, $payload)) {
+            return response()->json(['message' => 'Amount mismatch.'], 422);
+        }
+
         $this->midtransService->applyStatus(
             $order,
             $payload['transaction_status'] ?? null,
@@ -70,6 +75,6 @@ class PaymentController extends Controller
             }
         }
 
-        return $order->fresh()->load('items.options');
+        return $order->fresh()->load('items.options')->makeHidden(['cancelled_by', 'midtrans_order_id']);
     }
 }
